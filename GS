@@ -3008,7 +3008,7 @@ function lbhwaReport_(u,cmd,topic,page=0){
     list=(cmd==='未交名單'?missing.filter(x=>!excluded.has(key(x[0],x[1]))):missing).map(x=>[String(x[0]).trim(),String(x[1]).trim()+(cmd==='完整未交名單'&&excluded.has(key(x[0],x[1]))?'（免催繳）':'')]);
     stat='\n實際未交 '+missing.length+' 人｜免催繳 '+exempt.length+' 人｜待催繳 '+(missing.length-exempt.length)+' 人';
     // Missing homework is a complete copyable report. Old page buttons also return the complete report.
-    return {...lb2Result_(topic+'未繳交名單'+'\n共 '+list.length+' 人（'+(admin?'全班':'本組')+'）'+stat+'\n\n'+(lbhwaGroupedMissing_(list)||'沒有紀錄')),fullTextReport:true};
+    return {...lb2Result_(topic+'未繳交名單\n\n'+(lbhwaGroupedMissing_(list)||'沒有紀錄')),fullTextReport:true};
   }
   const size=25,start=page*size;
   if(!Number.isInteger(page)||page<0||page>0&&start>=list.length)lb2Fail_('頁碼無效。');
