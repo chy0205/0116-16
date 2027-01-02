@@ -2456,7 +2456,7 @@ function lb2GroupCommand_(uid,payload){
     lb2Require_(u,['admin','teacher','leader']);
     const text=payload.text.trim(),parts=text.split(/[｜|]/).map(v=>v.trim()),cmd=parts[0];
     if(['選單','功能','測試','測試選單'].includes(cmd)){
-      const labels=['代為簽到','請假','修改出席','加分','批次加分','最新公告','統計圖表','未交名單'];
+      const labels=['代為簽到','請假','修改出席','加分','批次加分','最新公告','統計圖表','未交名單','已繳交名單'];
       if(u.roles.some(r=>['admin','teacher'].includes(r)))labels.push('發布公告','設定考試','考試狀態');
       return done(lb2Result_('群組管理指令（每次請加班期）\n例如：16 姓名 正常出席\n16 加分圖表\n私人資料與附件請至一對一聊天室。',labels.map(s=>lb2Button_(s,s))));
     }
@@ -2858,9 +2858,9 @@ function enableLineHomeworkManagementPilot(){
 function disableLineHomeworkManagement(){lbhwaProps_().deleteProperty('LINE_HOMEWORK_MANAGE_ENABLED');}
 function lbhwaAdmin_(u){return u.roles.some(r=>['admin','teacher'].includes(r));}
 function lbhwaKey_(uid){return 'LINE_HWA_'+lb2ChatHash_(uid);}
-function lbhwaSpecial_(s){return lbhweSpecial_(s)||/^(?:設定作業|作業管理|作業紀錄|個人作業紀錄|新增作業|修改作業|複製作業|新增題目|停止繳交|重新開放|繳交紀錄|未交名單|取消設定作業)(?:$|[｜|\s])|^【(?:新增作業|修改作業|複製作業)】|^確認設定作業 [a-f0-9]{32}$/.test(s);}
+function lbhwaSpecial_(s){return lbhweSpecial_(s)||/^(?:設定作業|作業管理|作業紀錄|個人作業紀錄|新增作業|修改作業|複製作業|新增題目|停止繳交|重新開放|繳交紀錄|未交名單|已繳交名單|已交名單|取消設定作業)(?:$|[｜|\s])|^【(?:新增作業|修改作業|複製作業)】|^確認設定作業 [a-f0-9]{32}$/.test(s);}
 function lbhwaMenu_(u){
-  const labels=lbhwaAdmin_(u)?['新增作業','修改作業','複製作業','新增題目','停止繳交','重新開放','繳交紀錄','未交名單','個人作業紀錄','免催繳管理']:lb2IsStaff_(u)?['繳交紀錄','未交名單','個人作業紀錄','免催繳管理']:['個人作業紀錄'];
+  const labels=lbhwaAdmin_(u)?['新增作業','修改作業','複製作業','新增題目','停止繳交','重新開放','繳交紀錄','已繳交名單','未交名單','個人作業紀錄','免催繳管理']:lb2IsStaff_(u)?['繳交紀錄','已繳交名單','未交名單','個人作業紀錄','免催繳管理']:['個人作業紀錄'];
   return lb2Result_('作業管理\n'+u.group+' '+u.name+'\n請選擇功能。',labels.map(s=>lb2Button_(s,s)));
 }
 function lbhwaTopic_(s){
@@ -2999,6 +2999,12 @@ function lbhwaReport_(u,cmd,topic,page=0){
     if(own&&(String(g).trim()!==u.group||String(n).trim()!==u.name)||!own&&!admin&&String(g).trim()!==u.group)continue;
     items.push(String(g)+' '+String(n)+'｜'+(time instanceof Date?Utilities.formatDate(time,'Asia/Taipei','MM/dd HH:mm'):String(time||'')));
   }
+  // Match the same current roster and submission identity used by the missing report.
+  // A repeated submission counts only once; historical records remain in 繳交紀錄.
+  if(cmd==='已繳交名單'){
+    const submitted=lb2Users_().filter(x=>(admin||String(x[0]).trim()===u.group)&&String(x[0]).trim()!==String(x[1]).trim()&&seen.has(key(x[0],x[1]))).map(x=>[String(x[0]).trim(),String(x[1]).trim()]);
+    return {...lb2Result_(topic+'已繳交名單\n\n'+(lbhwaGroupedMissing_(submitted)||'沒有紀錄')),fullTextReport:true};
+  }
   let list=items;
   let stat='';
   if(cmd==='未交名單'||cmd==='完整未交名單'){
@@ -3024,8 +3030,9 @@ function lbhwaRoute_(uid,text){
   const exConfirm=/^確認設定作業 ([a-f0-9]{32})$/.exec(text);
   if(exConfirm&&lbhwePending_(uid)?.token===exConfirm[1])return lbhweConfirm_(u,uid,exConfirm[1]);
   if(['設定作業','作業管理','作業紀錄'].includes(text))return lbhwaMenu_(u);
-  const [cmd,...a]=text.split(/[｜|]/).map(s=>s.trim());
-  if(['繳交紀錄','未交名單','個人作業紀錄'].includes(cmd)){
+  const [rawCmd,...a]=text.split(/[｜|]/).map(s=>s.trim());
+  const cmd=rawCmd==='已交名單'?'已繳交名單':rawCmd;
+  if(['繳交紀錄','已繳交名單','未交名單','個人作業紀錄'].includes(cmd)){
     if(cmd!=='個人作業紀錄'&&!lb2IsStaff_(u))lb2Fail_('權限不足。');
     if(!a.length)return lbhwaTopics_(cmd);
     if(a[0]==='#頁')return lbhwaTopics_(cmd,lbhwaNum_(a[1],1000));
