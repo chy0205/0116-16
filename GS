@@ -2405,11 +2405,11 @@ function lb2DispatchCommand_(uid,payload,text){
       const u=lb2Actor_(uid),content=text.replace(/^解析測試[ \t\u3000]+/,'');
       lb2Require_(u,['admin','teacher','leader']);
       const r=lb2Natural_(u,uid,content,true);
-      return lb2Result_('16 LINE 聊天後端版本：16-group-r1\n'+(r?r.message:'未找到可操作的姓名或格式。請核對正式名單與組別。')+'\n此功能不會寫入資料。');
+      return lb2Result_('16 LINE 聊天後端版本：16-group-r2\n'+(r?r.message:'未找到可操作的姓名或格式。請核對正式名單與組別。')+'\n此功能不會寫入資料。');
     }
     if(['LINE版本','系統版本','LINE 版本'].includes(text)){
       const u=lb2Actor_(uid);
-      return lb2Result_('16 LINE 聊天後端版本：16-group-r1\n目前帳號：'+u.group+' '+u.name+'\n權限：'+u.roles.map(r=>LB2_ROLES_[r]).join('、')+'\n正式寫入：'+(lb2Writes_(uid)?'已開啟':'未開啟'));
+      return lb2Result_('16 LINE 聊天後端版本：16-group-r2\n目前帳號：'+u.group+' '+u.name+'\n權限：'+u.roles.map(r=>LB2_ROLES_[r]).join('、')+'\n正式寫入：'+(lb2Writes_(uid)?'已開啟':'未開啟'));
     }
     const match=/^(確認|取消) ([a-f0-9]{32})$/.exec(text);
     if(match)return v2WithLock(()=>lb2Confirm_(lb2Actor_(uid),uid,match[2],match[1]==='取消'));
@@ -2974,6 +2974,20 @@ function lbhwaTopics_(cmd,page=0){
   if(start+8<all.length)b.push(lb2Button_('下一頁',cmd+'｜#頁｜'+(page+1)));
   return lb2Result_(cmd+'：請選擇作業\n'+topics.map(t=>t+'：'+lbhwaStatus_(t)).join('\n'),b);
 }
+// Format roster records without parsing display strings (group/name may contain spaces).
+function lbhwaGroupedMissing_(rows){
+  const grouped=new Map();
+  for(const [group,name] of rows){
+    if(!grouped.has(group))grouped.set(group,[]);
+    grouped.get(group).push(name);
+  }
+  return Array.from(grouped,([group,names])=>{
+    if(names.length<=3)return group+' '+names.join(' ');
+    const lines=[];
+    for(let i=0;i<names.length;i+=4)lines.push(names.slice(i,i+4).join(' '));
+    return group+'\n'+lines.join('\n');
+  }).join('\n\n');
+}
 function lbhwaReport_(u,cmd,topic,page=0){
   lbhwaFind_(topic);
   const admin=lbhwaAdmin_(u),own=cmd==='個人作業紀錄';
@@ -2991,14 +3005,14 @@ function lbhwaReport_(u,cmd,topic,page=0){
     const missing=lb2Users_().filter(x=>(admin||String(x[0]).trim()===u.group)&&String(x[0]).trim()!==String(x[1]).trim()&&!seen.has(key(x[0],x[1])));
     const exemptMap=lbhweState_(),exempt=missing.filter(x=>lbhweActive_(exemptMap,topic,x[0],x[1]));
     const excluded=new Set(exempt.map(x=>key(x[0],x[1])));
-    list=(cmd==='未交名單'?missing.filter(x=>!excluded.has(key(x[0],x[1]))):missing).map(x=>String(x[0])+' '+String(x[1])+(cmd==='完整未交名單'&&excluded.has(key(x[0],x[1]))?'（免催繳）':''));
+    list=(cmd==='未交名單'?missing.filter(x=>!excluded.has(key(x[0],x[1]))):missing).map(x=>[String(x[0]).trim(),String(x[1]).trim()+(cmd==='完整未交名單'&&excluded.has(key(x[0],x[1]))?'（免催繳）':'')]);
     stat='\n實際未交 '+missing.length+' 人｜免催繳 '+exempt.length+' 人｜待催繳 '+(missing.length-exempt.length)+' 人';
   }
   const size=25,start=page*size;
   if(!Number.isInteger(page)||page<0||page>0&&start>=list.length)lb2Fail_('頁碼無效。');
   const b=[];if(page>0)b.push(lb2Button_('上一頁',cmd+'｜'+topic+'｜'+(page-1)));if(start+size<list.length)b.push(lb2Button_('下一頁',cmd+'｜'+topic+'｜'+(page+1)));
   if(cmd==='未交名單'||cmd==='完整未交名單')b.push(lb2Button_('免催繳管理','免催繳管理'));
-  return lb2Result_(cmd+'｜'+topic+'\n共 '+list.length+' 人（'+(own?'本人':admin?'全班':'本組')+'）'+stat+(list.length>size?'\n第 '+(page+1)+' / '+Math.ceil(list.length/size)+' 頁':'')+'\n'+(list.slice(start,start+size).join('\n')||'沒有紀錄'),b);
+  return lb2Result_(cmd+'｜'+topic+'\n共 '+list.length+' 人（'+(own?'本人':admin?'全班':'本組')+'）'+stat+(list.length>size?'\n第 '+(page+1)+' / '+Math.ceil(list.length/size)+' 頁':'')+'\n'+(cmd==='未交名單'||cmd==='完整未交名單'?'\n'+(lbhwaGroupedMissing_(list.slice(start,start+size))||'沒有紀錄'):(list.slice(start,start+size).join('\n')||'沒有紀錄')),b);
 }
 function lbhwaRoute_(uid,text){
   if(!lbhwaSpecial_(text))return null;
