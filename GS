@@ -3003,7 +3003,9 @@ function lbhwaReport_(u,cmd,topic,page=0){
   // A repeated submission counts only once; historical records remain in 繳交紀錄.
   if(cmd==='已繳交名單'){
     const submitted=lb2Users_().filter(x=>(admin||String(x[0]).trim()===u.group)&&String(x[0]).trim()!==String(x[1]).trim()&&seen.has(key(x[0],x[1]))).map(x=>[String(x[0]).trim(),String(x[1]).trim()]);
-    return {...lb2Result_(topic+'已繳交名單\n\n'+(lbhwaGroupedMissing_(submitted)||'沒有紀錄')),fullTextReport:true};
+    const nameLines=[];
+    for(let i=0;i<submitted.length;i+=4)nameLines.push(submitted.slice(i,i+4).map(x=>x[1]).join(' '));
+    return {...lb2Result_(topic+'已繳交名單\n\n'+(nameLines.join('\n')||'沒有紀錄')),fullTextReport:true};
   }
   let list=items;
   let stat='';
